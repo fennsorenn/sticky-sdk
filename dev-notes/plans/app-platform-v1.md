@@ -1,8 +1,22 @@
 # Proposal: app platform v1 (host API, app manager, install)
 
-> Status: **draft, open decisions** (written overnight 2026-12-04 after the elf_loader
-> spike passed). Nothing here is implemented beyond sticky_api v0. Each decision lists
-> options and a recommendation; the user decides.
+> Status: **decided 2026-12-04** (written overnight after the elf_loader spike passed).
+> Nothing here is implemented beyond sticky_api v0.
+
+## Decisions taken (2026-12-04)
+
+| # | Decision |
+|---|---|
+| D1 | c) host primitives as the normal path, framebuffer access for special cases; batched `request_redraw` |
+| D2 | a) event callbacks (tap, long-press, swipe, buttons); Action long-press reserved = Home |
+| D3 | a) apps stay resident + `on_save`. Revisit how many apps can stay loaded if more apps are added |
+| D4 | c) key/value **and** files. Notes need files (see `notes-sync-v1.md`) |
+| D5 | a) `apps` flash partition now, web upload later, SD later |
+| D6 | adopt the 32 MB layout |
+| D7 | C for v1 |
+| D8 | `LANG=de\|en` at build time |
+
+The option tables below are kept as the record of what was considered.
 
 ## Where we are
 
