@@ -1,6 +1,6 @@
 # Plan: Notes app with checkbox items, synced with the phone over BLE
 
-> Branch: per repo, see "Files in scope" · Status: **draft, open decisions N1-N3**
+> Branch: per repo, see "Files in scope" · Status: **decided 2026-12-04**, ready to implement
 > Builds on `app-platform-v1.md` (D1-D8 decided 2026-12-04) and the BLE spike
 > (os `feature/ble-companion-spike`, companion `feature/ble-test-page`), which passed on
 > an iPhone with Bluefy: connect 550 ms, ping 61 ms, auto-reconnect and reconnect after
@@ -22,8 +22,8 @@ The two sync when the user presses **Sync** on the phone. iPhone only for now.
 - Notes, not a single list: checkbox items are lines inside a note.
 - Sync is manual (button on the phone), over BLE.
 - Sticky: swipe left/right = next/previous note. UP/DOWN = previous/next page of the
-  note; DOWN on the last page goes to the next note (UP on the first page goes to the
-  last page of the previous note - assumed symmetric, confirm in review).
+  note; DOWN on the last page goes to the next note, UP on the first page to the last
+  page of the previous note. Notes loop: after the last note comes the first, and back.
 - Long notes are split into pages, not scrolled.
 - The Sticky only toggles checkboxes; removing items happens on the phone.
 - Check states sync back by edit timestamps.
@@ -79,7 +79,7 @@ Transport: the spike's framing (begin/data/end with CRC-32) carried over, with a
 type byte. Measured throughput with write-with-response is roughly 2 KB/s; sending only
 changed notes keeps a normal sync under a second.
 
-## Open decisions
+## Decisions N1-N3 (user, 2026-12-04): N1 b, N2 b, N3 as proposed
 
 ### N1. Where the BLE sync logic lives
 
