@@ -3,16 +3,93 @@
 static const sticky_api_t* g_api;
 static const sticky_event_t* g_ev;
 
+/* Current frame: screen rect and quarter turns clockwise. */
+static int32_t g_fx, g_fy, g_fw, g_fh;
+static int g_rot;
+
 void sui_begin(const sticky_api_t* api, const sticky_event_t* ev) {
   g_api = api;
   g_ev = ev;
+  sui_frame(0, 0, api->screen_width(), api->screen_height(), SUI_ROT_0);
 }
 
 int sui_drawing(void) { return g_ev == 0; }
 const sticky_api_t* sui_api(void) { return g_api; }
 
+/* ---- frames ---- */
+
+void sui_frame(int32_t x, int32_t y, int32_t w, int32_t h, int rot) {
+  g_fx = x, g_fy = y, g_fw = w, g_fh = h, g_rot = rot & 3;
+}
+
+int32_t sui_width(void) { return (g_rot & 1) ? g_fh : g_fw; }
+int32_t sui_height(void) { return (g_rot & 1) ? g_fw : g_fh; }
+
+void sui_to_screen(int32_t u, int32_t v, int32_t* sx, int32_t* sy) {
+  switch (g_rot) {
+    case SUI_ROT_90:
+      *sx = g_fx + g_fw - 1 - v, *sy = g_fy + u;
+      break;
+    case SUI_ROT_180:
+      *sx = g_fx + g_fw - 1 - u, *sy = g_fy + g_fh - 1 - v;
+      break;
+    case SUI_ROT_270:
+      *sx = g_fx + v, *sy = g_fy + g_fh - 1 - u;
+      break;
+    default:
+      *sx = g_fx + u, *sy = g_fy + v;
+  }
+}
+
+int sui_to_local(int32_t sx, int32_t sy, int32_t* u, int32_t* v) {
+  switch (g_rot) {
+    case SUI_ROT_90:
+      *u = sy - g_fy, *v = g_fx + g_fw - 1 - sx;
+      break;
+    case SUI_ROT_180:
+      *u = g_fx + g_fw - 1 - sx, *v = g_fy + g_fh - 1 - sy;
+      break;
+    case SUI_ROT_270:
+      *u = g_fy + g_fh - 1 - sy, *v = sx - g_fx;
+      break;
+    default:
+      *u = sx - g_fx, *v = sy - g_fy;
+  }
+  return *u >= 0 && *v >= 0 && *u < sui_width() && *v < sui_height();
+}
+
+/* Local rect -> screen rect. */
+static void rect_to_screen(int32_t x, int32_t y, int32_t w, int32_t h, int32_t* rx, int32_t* ry, int32_t* rw,
+                           int32_t* rh) {
+  int32_t ax, ay, bx, by;
+  sui_to_screen(x, y, &ax, &ay);
+  sui_to_screen(x + w - 1, y + h - 1, &bx, &by);
+  *rx = ax < bx ? ax : bx;
+  *ry = ay < by ? ay : by;
+  *rw = (ax < bx ? bx - ax : ax - bx) + 1;
+  *rh = (ay < by ? by - ay : ay - by) + 1;
+}
+
+void sui_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t black) {
+  if (g_ev || w <= 0 || h <= 0) return;
+  int32_t rx, ry, rw, rh;
+  rect_to_screen(x, y, w, h, &rx, &ry, &rw, &rh);
+  g_api->fill_rect(rx, ry, rw, rh, black);
+}
+
+void sui_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lw, int32_t black) {
+  if (g_ev || w <= 0 || h <= 0) return;
+  int32_t rx, ry, rw, rh;
+  rect_to_screen(x, y, w, h, &rx, &ry, &rw, &rh);
+  g_api->draw_rect(rx, ry, rw, rh, lw, black);
+}
+
+/* ---- input ---- */
+
 static int inside(int32_t x, int32_t y, int32_t w, int32_t h) {
-  return g_ev->x >= x && g_ev->x < x + w && g_ev->y >= y && g_ev->y < y + h;
+  int32_t u, v;
+  if (!sui_to_local(g_ev->x, g_ev->y, &u, &v)) return 0;
+  return u >= x && u < x + w && v >= y && v < y + h;
 }
 
 int sui_tap_in(int32_t x, int32_t y, int32_t w, int32_t h) {
@@ -23,24 +100,51 @@ int sui_long_in(int32_t x, int32_t y, int32_t w, int32_t h) {
   return g_ev && g_ev->type == STICKY_EV_LONG_PRESS && inside(x, y, w, h);
 }
 
+int sui_swipe_in(int32_t x, int32_t y, int32_t w, int32_t h) {
+  if (!g_ev || g_ev->type != STICKY_EV_SWIPE || !inside(x, y, w, h)) return 0;
+  /* screen direction vector -> local (inverse of the frame rotation) */
+  int32_t dx = 0, dy = 0, du, dv;
+  switch (g_ev->code) {
+    case STICKY_SWIPE_LEFT: dx = -1; break;
+    case STICKY_SWIPE_RIGHT: dx = 1; break;
+    case STICKY_SWIPE_UP: dy = -1; break;
+    case STICKY_SWIPE_DOWN: dy = 1; break;
+    default: return 0;
+  }
+  switch (g_rot) {
+    case SUI_ROT_90: du = dy, dv = -dx; break;
+    case SUI_ROT_180: du = -dx, dv = -dy; break;
+    case SUI_ROT_270: du = -dy, dv = dx; break;
+    default: du = dx, dv = dy;
+  }
+  if (du < 0) return STICKY_SWIPE_LEFT;
+  if (du > 0) return STICKY_SWIPE_RIGHT;
+  return dv < 0 ? STICKY_SWIPE_UP : STICKY_SWIPE_DOWN;
+}
+
+/* ---- text and widgets ---- */
+
 void sui_text(int32_t font, int32_t x, int32_t y, const char* s, uint32_t flags) {
-  if (!g_ev) g_api->draw_text(font, x, y, s, flags);
+  if (g_ev) return;
+  int32_t sx, sy;
+  sui_to_screen(x, y, &sx, &sy);
+  g_api->draw_text(font, sx, sy, s, (flags & ~STICKY_TEXT_ROT_MASK) | ((uint32_t)g_rot << STICKY_TEXT_ROT_SHIFT));
 }
 
 void sui_text_centered(int32_t font, int32_t cx, int32_t y, const char* s, uint32_t flags) {
-  if (!g_ev) g_api->draw_text(font, cx - g_api->text_width(font, s, flags) / 2, y, s, flags);
+  if (!g_ev) sui_text(font, cx - g_api->text_width(font, s, flags) / 2, y, s, flags);
 }
 
 int sui_button(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, uint32_t flags) {
   if (g_ev) return sui_tap_in(x, y, w, h);
   const int sel = (flags & SUI_SELECTED) != 0;
-  if (sel) g_api->fill_rect(x, y, w, h, 1);
-  else g_api->draw_rect(x, y, w, h, 3, 1);
+  if (sel) sui_fill(x, y, w, h, 1);
+  else sui_rect(x, y, w, h, 3, 1);
   const uint32_t tf = (sel ? STICKY_TEXT_WHITE : 0u) | ((flags & SUI_BOLD) ? STICKY_TEXT_BOLD : 0u);
   int32_t font = STICKY_FONT_LARGE;
   if (g_api->text_width(font, label, tf) > w - 12) font = STICKY_FONT_NORMAL;
   const int32_t lh = g_api->line_height(font);
-  g_api->draw_text(font, x + (w - g_api->text_width(font, label, tf)) / 2, y + (h - lh) / 2, label, tf);
+  sui_text(font, x + (w - g_api->text_width(font, label, tf)) / 2, y + (h - lh) / 2, label, tf);
   return 0;
 }
 
@@ -52,13 +156,13 @@ static const uint8_t kSegs[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07
 static void digit(int32_t x, int32_t y, int32_t h, int d, int32_t black) {
   const int32_t w = h / 2, t = h / 9 > 2 ? h / 9 : 2, half = h / 2;
   const uint8_t s = kSegs[d];
-  if (s & 0x01) g_api->fill_rect(x, y, w, t, black);
-  if (s & 0x02) g_api->fill_rect(x + w - t, y, t, half, black);
-  if (s & 0x04) g_api->fill_rect(x + w - t, y + half, t, h - half, black);
-  if (s & 0x08) g_api->fill_rect(x, y + h - t, w, t, black);
-  if (s & 0x10) g_api->fill_rect(x, y + half, t, h - half, black);
-  if (s & 0x20) g_api->fill_rect(x, y, t, half, black);
-  if (s & 0x40) g_api->fill_rect(x, y + half - t / 2, w, t, black);
+  if (s & 0x01) sui_fill(x, y, w, t, black);
+  if (s & 0x02) sui_fill(x + w - t, y, t, half, black);
+  if (s & 0x04) sui_fill(x + w - t, y + half, t, h - half, black);
+  if (s & 0x08) sui_fill(x, y + h - t, w, t, black);
+  if (s & 0x10) sui_fill(x, y + half, t, h - half, black);
+  if (s & 0x20) sui_fill(x, y, t, half, black);
+  if (s & 0x40) sui_fill(x, y + half - t / 2, w, t, black);
 }
 
 static int ndigits(int32_t v) {
@@ -80,7 +184,7 @@ int32_t sui_number(int32_t x, int32_t y, int32_t height, int32_t value, int32_t 
   const int32_t t = height / 9 > 2 ? height / 9 : 2;
   int32_t cx = x;
   if (value < 0) {
-    g_api->fill_rect(cx, y + height / 2 - t / 2, height / 2, t, black);
+    sui_fill(cx, y + height / 2 - t / 2, height / 2, t, black);
     cx += cell;
   }
   const int n = ndigits(value);

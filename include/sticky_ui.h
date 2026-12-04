@@ -12,6 +12,11 @@
  *   on_draw:  sui_begin(api, NULL); screen();
  *   on_event: sui_begin(api, ev);   screen();
  *
+ * Frames: sui_frame() selects a screen rect and a rotation; all widgets,
+ * drawing and hit tests that follow use that frame's own upright coordinates
+ * (0..sui_width() x 0..sui_height()). Use it to draw a player's area facing
+ * them. sui_begin() resets to the whole screen, unrotated.
+ *
  * Enable with `SDK_UI := 1` before including app.mk.
  */
 #ifndef STICKY_UI_H
@@ -34,9 +39,29 @@ void sui_begin(const sticky_api_t* api, const sticky_event_t* ev);
 int sui_drawing(void);
 const sticky_api_t* sui_api(void);
 
+/* Frame rotations, clockwise quarter turns. SUI_ROT_90 faces a reader at the
+ * screen's left edge, SUI_ROT_180 the top edge, SUI_ROT_270 the right edge. */
+enum { SUI_ROT_0 = 0, SUI_ROT_90 = 1, SUI_ROT_180 = 2, SUI_ROT_270 = 3 };
+
+/* Select a frame: screen rect x/y/w/h, content rotated by rot. */
+void sui_frame(int32_t x, int32_t y, int32_t w, int32_t h, int rot);
+/* Size of the current frame in its own coordinates. */
+int32_t sui_width(void);
+int32_t sui_height(void);
+/* Frame <-> screen coordinates. sui_to_local returns 1 if inside the frame. */
+void sui_to_screen(int32_t u, int32_t v, int32_t* sx, int32_t* sy);
+int sui_to_local(int32_t sx, int32_t sy, int32_t* u, int32_t* v);
+
+/* Shapes in frame coordinates (draw pass only). */
+void sui_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t black);
+void sui_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lw, int32_t black);
+
 /* Input pass: 1 if the event is a tap (or, for sui_long, a long press) inside the rect. */
 int sui_tap_in(int32_t x, int32_t y, int32_t w, int32_t h);
 int sui_long_in(int32_t x, int32_t y, int32_t w, int32_t h);
+/* Input pass: for a swipe starting inside the rect, its direction in frame
+ * coordinates (STICKY_SWIPE_*), else 0. */
+int sui_swipe_in(int32_t x, int32_t y, int32_t w, int32_t h);
 
 /* Framed button with centred text; returns 1 when tapped (input pass). */
 int sui_button(int32_t x, int32_t y, int32_t w, int32_t h, const char* label, uint32_t flags);

@@ -54,6 +54,15 @@ enum {
 /* draw_text / text_width flags */
 #define STICKY_TEXT_BOLD 0x1u
 #define STICKY_TEXT_WHITE 0x2u /* white text, for use on black areas */
+/* Rotation of draw_text, clockwise around (x, y), which stays the text's
+ * top-left corner. ROT90: the text's "up" points right (readable from the
+ * screen's left edge). text_width ignores the rotation. Added in v1 without a
+ * version bump: hosts without rotation support draw the text upright. */
+#define STICKY_TEXT_ROT90 0x4u
+#define STICKY_TEXT_ROT180 0x8u
+#define STICKY_TEXT_ROT270 0xCu
+#define STICKY_TEXT_ROT_MASK 0xCu
+#define STICKY_TEXT_ROT_SHIFT 2
 
 /* request_redraw modes */
 #define STICKY_REDRAW_FAST 0u /* partial e-ink refresh, quick, may leave ghosting */
