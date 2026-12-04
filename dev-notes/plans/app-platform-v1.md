@@ -1,7 +1,7 @@
 # Proposal: app platform v1 (host API, app manager, install)
 
 > Status: **decided 2026-12-04** (written overnight after the elf_loader spike passed).
-> Nothing here is implemented beyond sticky_api v0.
+> Implemented: sticky_api v1 (D1-D8) and the host in os `feature/app-host`.
 
 ## Decisions taken (2026-12-04)
 
