@@ -23,15 +23,32 @@ CC        := $(TOOLCHAIN)/xtensa-esp32s3-elf-gcc
 STRIP     := $(TOOLCHAIN)/xtensa-esp32s3-elf-strip
 BUILD     ?= build
 
+# -ffreestanding/-fno-tree-loop-distribute-patterns: apps have no libc, so GCC
+# must not turn loops into strlen/memset/memcpy calls.
 CFLAGS  += -Os -mlongcalls -fPIC -fdata-sections -ffunction-sections \
+           -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns \
            -fvisibility=hidden -Wall -Wextra -I$(SDK_DIR)/include
 LDFLAGS += -nostartfiles -nostdlib -shared -e sticky_app_entry \
            -Wl,--gc-sections -Wl,--strip-discarded -Wl,-T,$(SDK_DIR)/mk/app.ld
 STRIPFLAGS := --strip-unneeded --remove-section=.comment --remove-section=.dynamic \
               --remove-section=.xt.lit --remove-section=.xt.prop --remove-section=.xtensa.info
 
+# UI language, fixed at build time (decision D8): make LANG=de|en
+APP_LANG ?= de
+ifeq ($(APP_LANG),de)
+CFLAGS += -DAPP_LANG_DE
+endif
+
 OBJS := $(patsubst %.c,$(BUILD)/%.o,$(SRCS))
+# SDK_UI := 1 links the sticky_ui helpers (include/sticky_ui.h).
+ifeq ($(SDK_UI),1)
+OBJS += $(BUILD)/sdk/sticky_ui.o
+endif
 ELF  := $(BUILD)/$(APP).app.elf
+
+$(BUILD)/sdk/%.o: $(SDK_DIR)/src/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 SLOT    ?= 0
 PORT    ?= /dev/ttyACM0
@@ -56,7 +73,15 @@ $(ELF): $(OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 	$(STRIP) $(STRIPFLAGS) $@
 
+# Fails if the app needs any symbol from outside (apps may only use sticky_api_t).
+NM := $(TOOLCHAIN)/xtensa-esp32s3-elf-nm
+check-symbols: $(OBJS)
+	@$(CC) -r -nostdlib $(OBJS) -o $(BUILD)/combined.o
+	@undef=$$($(NM) -u $(BUILD)/combined.o); \
+	if [ -n "$$undef" ]; then echo "$(APP): needs symbols the host does not provide:"; echo "$$undef"; exit 1; \
+	else echo "$(APP): no external symbols"; fi
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean install
+.PHONY: all clean install check-symbols
