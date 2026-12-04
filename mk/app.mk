@@ -9,6 +9,10 @@
 #
 # Output: build/$(APP).app.elf
 #
+# Install on the device (OS must use the 32 MB layout with the apps partition):
+#   make install SLOT=0 PORT=/dev/ttyACM0
+# Each app needs its own SLOT (0-15). Writing a slot reboots the device.
+#
 # Apps only use the host through sticky_api_t, so no ESP-IDF install is needed:
 # just the Xtensa GCC that PlatformIO already downloads for the OS build.
 # Flags mirror elf_loader's project_elf() (esp-iot-solution, elf_loader 2.1.0).
@@ -29,7 +33,20 @@ STRIPFLAGS := --strip-unneeded --remove-section=.comment --remove-section=.dynam
 OBJS := $(patsubst %.c,$(BUILD)/%.o,$(SRCS))
 ELF  := $(BUILD)/$(APP).app.elf
 
+SLOT    ?= 0
+PORT    ?= /dev/ttyACM0
+PYTHON  ?= $(HOME)/.platformio/penv/bin/python
+ESPTOOL ?= $(PYTHON) -m esptool
+SAPP    := $(BUILD)/$(APP).slot$(SLOT).sapp
+SLOT_ADDR = $(shell printf '0x%x' $$((0x1000000 + $(SLOT) * 0x100000)))
+
 all: $(ELF)
+
+$(SAPP): $(ELF)
+	$(PYTHON) $(SDK_DIR)/tools/pack_app.py $< $@ --slot $(SLOT)
+
+install: $(SAPP)
+	$(ESPTOOL) --port $(PORT) write-flash $(SLOT_ADDR) $(SAPP)
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -42,4 +59,4 @@ $(ELF): $(OBJS)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all clean
+.PHONY: all clean install

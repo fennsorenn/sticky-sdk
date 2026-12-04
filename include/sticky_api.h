@@ -18,7 +18,17 @@
  *   - Any change to an existing field is a breaking change (major SDK bump and
  *     a new STICKY_API_VERSION).
  *
- * Status: v0 is the elf_loader proof of concept. Expect it to grow.
+ * Threading: the host never calls two app callbacks at the same time, so an
+ * app needs no locking. Drawing functions may only be used inside on_draw.
+ *
+ * v1 (decisions D1-D4, sdk dev-notes/plans/app-platform-v1.md):
+ *   - drawing with host primitives and host fonts (UTF-8), redraw requests
+ *   - input as events: tap, long press, swipe, side buttons
+ *   - apps stay loaded; resume/pause when they come to the front or leave it,
+ *     save before deep sleep
+ *   - small key/value storage per app
+ * The OS's own gestures are never passed to apps: swipe up from the bottom
+ * edge goes Home, a long press on the Action button is the power button.
  */
 #ifndef STICKY_API_H
 #define STICKY_API_H
@@ -29,28 +39,128 @@
 extern "C" {
 #endif
 
-#define STICKY_API_VERSION 0u
+#define STICKY_API_VERSION 1u
+
+/* ---- Drawing (D1) ------------------------------------------------------ */
+
+/* Host fonts. All support UTF-8 including German umlauts. */
+enum {
+  STICKY_FONT_SMALL = 0,
+  STICKY_FONT_NORMAL = 1, /* the OS's UI font */
+  STICKY_FONT_MEDIUM = 2,
+  STICKY_FONT_LARGE = 3, /* largest built-in size (18 pt); draw bigger digits yourself */
+};
+
+/* draw_text / text_width flags */
+#define STICKY_TEXT_BOLD 0x1u
+#define STICKY_TEXT_WHITE 0x2u /* white text, for use on black areas */
+
+/* request_redraw modes */
+#define STICKY_REDRAW_FAST 0u /* partial e-ink refresh, quick, may leave ghosting */
+#define STICKY_REDRAW_FULL 1u /* full refresh with flashing, clears ghosting */
+
+/* Raw framebuffer (D1 c), for special cases only. 1 bit per pixel, bit set =
+ * white, rows of `stride` bytes, in the panel's physical orientation (which
+ * can differ from the logical screen the other drawing functions use). */
+typedef struct sticky_fb {
+  uint8_t* pixels;
+  int32_t width;
+  int32_t height;
+  int32_t stride;
+} sticky_fb_t;
+
+/* ---- Input (D2) -------------------------------------------------------- */
+
+enum {
+  STICKY_EV_TAP = 1,        /* x, y */
+  STICKY_EV_LONG_PRESS = 2, /* x, y, fired while the finger is still down */
+  STICKY_EV_SWIPE = 3,      /* x, y = start point, code = STICKY_SWIPE_* */
+  STICKY_EV_BUTTON = 4,     /* code = STICKY_BTN_*, on press */
+};
+
+enum { STICKY_SWIPE_LEFT = 1, STICKY_SWIPE_RIGHT = 2, STICKY_SWIPE_UP = 3, STICKY_SWIPE_DOWN = 4 };
+
+enum {
+  STICKY_BTN_UP = 1,     /* upper side button */
+  STICKY_BTN_DOWN = 2,   /* lower side button */
+  STICKY_BTN_ACTION = 3, /* short press on the Action (power) button */
+};
+
+typedef struct sticky_event {
+  uint32_t type; /* STICKY_EV_* */
+  int32_t x;     /* logical screen coordinates */
+  int32_t y;
+  uint32_t code; /* STICKY_SWIPE_* or STICKY_BTN_* */
+} sticky_event_t;
+
+/* ---- Host function table ----------------------------------------------- */
+
+enum { STICKY_LANG_EN = 0, STICKY_LANG_DE = 1 };
 
 /* Functions the host provides to apps. */
 typedef struct sticky_api {
   uint32_t version; /* STICKY_API_VERSION the host implements */
   uint32_t size;    /* sizeof(sticky_api_t) as compiled into the host */
 
+  /* v0 */
   /* Writes one line to the host log, tagged with the app name. */
   void (*log)(const char* msg);
   /* Milliseconds since boot. */
   uint32_t (*millis)(void);
+
+  /* v1: drawing, only inside on_draw. Coordinates are logical screen pixels,
+   * (0,0) top left. Text y is the top of the line. */
+  int32_t (*screen_width)(void);
+  int32_t (*screen_height)(void);
+  void (*clear)(void); /* whole screen white */
+  void (*fill_rect)(int32_t x, int32_t y, int32_t w, int32_t h, int32_t black);
+  void (*draw_rect)(int32_t x, int32_t y, int32_t w, int32_t h, int32_t line_width, int32_t black);
+  void (*draw_line)(int32_t x1, int32_t y1, int32_t x2, int32_t y2, int32_t line_width, int32_t black);
+  void (*draw_text)(int32_t font, int32_t x, int32_t y, const char* utf8, uint32_t flags);
+  int32_t (*text_width)(int32_t font, const char* utf8, uint32_t flags);
+  int32_t (*line_height)(int32_t font);
+  /* Fills *fb; returns 0, or -1 outside on_draw. */
+  int32_t (*framebuffer)(sticky_fb_t* fb);
+
+  /* v1: asks the host to call on_draw soon. Several requests before the next
+   * draw are merged into one (FULL wins). Callable from any app callback. */
+  void (*request_redraw)(uint32_t mode);
+
+  /* v1: key/value storage, private to the app, kept across reboots.
+   * Keys up to 15 characters. kv_get returns the stored length (which can be
+   * larger than len; only len bytes are copied), or -1 if the key is unknown.
+   * kv_set returns 0 on success. */
+  int32_t (*kv_get)(const char* key, void* buf, uint32_t len);
+  int32_t (*kv_set)(const char* key, const void* data, uint32_t len);
+
+  /* v1: wall-clock time in Unix seconds, 0 if the clock is not set. */
+  uint32_t (*time_now)(void);
+
+  /* v1: the OS's UI language, STICKY_LANG_*. */
+  uint32_t lang;
 } sticky_api_t;
 
-/* What an app hands back to the host. */
+/* What an app hands back to the host. Every callback may be NULL. */
 typedef struct sticky_app {
   uint32_t api_version; /* STICKY_API_VERSION the app was built against */
-  const char* name;     /* short display name, e.g. "MTG" */
+  const char* name;     /* short display name, shown on Home, e.g. "MTG" */
 
-  /* Called once after loading. Return 0 on success. */
+  /* v0 */
+  /* Called once after loading (at boot). Return 0 on success. */
   int (*on_start)(void);
   /* Called before the app is unloaded. */
   void (*on_stop)(void);
+
+  /* v1: the app came to the front / left it. Apps stay loaded in between. */
+  void (*on_resume)(void);
+  void (*on_pause)(void);
+  /* v1: input while the app is in front. */
+  void (*on_event)(const sticky_event_t* ev);
+  /* v1: draw the whole screen. The host refreshes the panel afterwards. */
+  void (*on_draw)(void);
+  /* v1: persist state now; the device is about to deep sleep. Called for
+   * every loaded app, in front or not. */
+  void (*on_save)(void);
 } sticky_app_t;
 
 typedef const sticky_app_t* (*sticky_app_entry_fn)(const sticky_api_t* api);
