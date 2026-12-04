@@ -85,7 +85,11 @@ enum {
   STICKY_EV_LONG_PRESS = 2, /* x, y, fired while the finger is still down */
   STICKY_EV_SWIPE = 3,      /* x, y = start point, code = STICKY_SWIPE_* */
   STICKY_EV_BUTTON = 4,     /* code = STICKY_BTN_*, on press */
+  STICKY_EV_ROTATE = 5,     /* x, y = touch-down point, code = STICKY_ROTATE_*; once per full
+                               circle drawn with one finger (added in v1, older hosts never send it) */
 };
+
+enum { STICKY_ROTATE_CW = 1, STICKY_ROTATE_CCW = 2 };
 
 enum { STICKY_SWIPE_LEFT = 1, STICKY_SWIPE_RIGHT = 2, STICKY_SWIPE_UP = 3, STICKY_SWIPE_DOWN = 4 };
 

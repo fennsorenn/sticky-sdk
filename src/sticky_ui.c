@@ -122,6 +122,11 @@ int sui_swipe_in(int32_t x, int32_t y, int32_t w, int32_t h) {
   return dv < 0 ? STICKY_SWIPE_UP : STICKY_SWIPE_DOWN;
 }
 
+int sui_rotate_in(int32_t x, int32_t y, int32_t w, int32_t h) {
+  if (!g_ev || g_ev->type != STICKY_EV_ROTATE || !inside(x, y, w, h)) return 0;
+  return g_ev->code == STICKY_ROTATE_CW ? 1 : -1; /* rotating a frame keeps the turn direction */
+}
+
 /* ---- text and widgets ---- */
 
 void sui_text(int32_t font, int32_t x, int32_t y, const char* s, uint32_t flags) {
