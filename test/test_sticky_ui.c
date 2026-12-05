@@ -49,7 +49,7 @@ int main(void) {
   sui_text(0, 0, 0, "x", 0);
   CHECK(last_text_xy[0] == 199 && last_text_xy[1] == 0);
   /* local "up" swipe for a reader at the left edge is a screen swipe right */
-  sticky_event_t ev = {STICKY_EV_SWIPE, 50, 100, STICKY_SWIPE_RIGHT};
+  sticky_event_t ev = {STICKY_EV_SWIPE, 50, 100, STICKY_SWIPE_RIGHT, 1};
   sui_begin(&api, &ev);
   sui_frame(0, 0, 200, 480, SUI_ROT_90);
   CHECK(sui_swipe_in(0, 0, sui_width(), sui_height()) == STICKY_SWIPE_UP);

@@ -103,7 +103,10 @@ typedef struct sticky_event {
   uint32_t type; /* STICKY_EV_* */
   int32_t x;     /* logical screen coordinates */
   int32_t y;
-  uint32_t code; /* STICKY_SWIPE_* or STICKY_BTN_* */
+  uint32_t code; /* STICKY_SWIPE_*, STICKY_ROTATE_* or STICKY_BTN_* */
+  /* Fingers of a SWIPE or ROTATE gesture: 0 or 1 = one finger, 2 = two.
+   * Appended in v1: apps built earlier never read it. */
+  uint32_t fingers;
 } sticky_event_t;
 
 /* ---- Host function table ----------------------------------------------- */
