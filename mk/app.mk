@@ -27,7 +27,8 @@ BUILD     ?= build
 # must not turn loops into strlen/memset/memcpy calls.
 CFLAGS  += -Os -mlongcalls -fPIC -fdata-sections -ffunction-sections \
            -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns \
-           -fvisibility=hidden -Wall -Wextra -I$(SDK_DIR)/include
+           -fvisibility=hidden -Wall -Wextra -I$(SDK_DIR)/include \
+           -MMD -MP # .d files: objects rebuild when an included header changes
 LDFLAGS += -nostartfiles -nostdlib -shared -e sticky_app_entry \
            -Wl,--gc-sections -Wl,--strip-discarded -Wl,-T,$(SDK_DIR)/mk/app.ld
 STRIPFLAGS := --strip-unneeded --remove-section=.comment --remove-section=.dynamic \
@@ -80,6 +81,8 @@ check-symbols: $(OBJS)
 	@undef=$$($(NM) -u $(BUILD)/combined.o); \
 	if [ -n "$$undef" ]; then echo "$(APP): needs symbols the host does not provide:"; echo "$$undef"; exit 1; \
 	else echo "$(APP): no external symbols"; fi
+
+-include $(OBJS:.o=.d)
 
 clean:
 	rm -rf $(BUILD)
