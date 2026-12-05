@@ -84,6 +84,22 @@ void sui_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lw, int32_t bl
   g_api->draw_rect(rx, ry, rw, rh, lw, black);
 }
 
+void sui_bitmap(int32_t x, int32_t y, const uint32_t* rows, int w, int h, int scale, int32_t black) {
+  if (g_ev || w < 1 || w > 32) return;
+  for (int r = 0; r < h; r++) {
+    for (int c = 0; c < w;) {
+      if (!(rows[r] >> (w - 1 - c) & 1u)) {
+        c++;
+        continue;
+      }
+      int run = 1; /* one rect per horizontal run of set pixels */
+      while (c + run < w && (rows[r] >> (w - 1 - c - run) & 1u)) run++;
+      sui_fill(x + c * scale, y + r * scale, run * scale, scale, black);
+      c += run;
+    }
+  }
+}
+
 /* ---- input ---- */
 
 static int inside(int32_t x, int32_t y, int32_t w, int32_t h) {

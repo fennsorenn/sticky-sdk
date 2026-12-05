@@ -56,6 +56,10 @@ int sui_to_local(int32_t sx, int32_t sy, int32_t* u, int32_t* v);
 void sui_fill(int32_t x, int32_t y, int32_t w, int32_t h, int32_t black);
 void sui_rect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t lw, int32_t black);
 
+/* 1-bit bitmap (draw pass only): h rows of w <= 32 bits, the most significant
+ * of the w bits is the leftmost pixel; set bits are drawn, scaled by scale. */
+void sui_bitmap(int32_t x, int32_t y, const uint32_t* rows, int w, int h, int scale, int32_t black);
+
 /* Input pass: 1 if the event is a tap (or, for sui_long, a long press) inside the rect. */
 int sui_tap_in(int32_t x, int32_t y, int32_t w, int32_t h);
 int sui_long_in(int32_t x, int32_t y, int32_t w, int32_t h);

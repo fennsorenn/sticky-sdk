@@ -61,6 +61,13 @@ int main(void) {
   sui_frame(0, 0, 200, 480, SUI_ROT_90); /* screen bottom-left = local bottom-right */
   CHECK(sui_tap_in(sui_width() - 20, sui_height() - 20, 20, 20));
 
+  /* bitmap: runs become rects; 0b0110 -> one 2-pixel run at x+1 */
+  sui_begin(&api, NULL);
+  static const uint32_t bm[1] = {0x6};
+  last_rect[0] = -1;
+  sui_bitmap(10, 20, bm, 4, 1, 3, 1);
+  CHECK(last_rect[0] == 13 && last_rect[1] == 20 && last_rect[2] == 6 && last_rect[3] == 3);
+
   if (failures) return printf("%d failed\n", failures), 1;
   printf("sticky_ui: all tests passed\n");
   return 0;
