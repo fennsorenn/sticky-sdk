@@ -85,6 +85,8 @@ enum {
   STICKY_EV_LONG_PRESS = 2, /* x, y, fired while the finger is still down */
   STICKY_EV_SWIPE = 3,      /* x, y = start point, code = STICKY_SWIPE_* */
   STICKY_EV_BUTTON = 4,     /* code = STICKY_BTN_*, on press */
+  STICKY_EV_TEXT = 6,       /* the keyboard opened by text_input closed: code 1 = text entered
+                               (read it with text_result), 0 = cancelled */
   STICKY_EV_ROTATE = 5,     /* x, y = touch-down point, code = STICKY_ROTATE_*; once per full
                                circle drawn with one finger (added in v1, older hosts never send it) */
 };
@@ -154,6 +156,16 @@ typedef struct sticky_api {
 
   /* v1: the OS's UI language, STICKY_LANG_*. */
   uint32_t lang;
+
+  /* Appended in v1, check api->size before use: the OS's on-screen keyboard.
+   * text_input opens it with a title and initial text, for at most max_len
+   * bytes, turned by quarter_turns clockwise relative to the app's screen
+   * (0..3, as STICKY_TEXT_ROT*), so it can face a player. Returns 0 if it
+   * opens. The app stays loaded underneath; when the keyboard closes it gets
+   * STICKY_EV_TEXT and a full redraw. text_result copies the entered text
+   * (NUL-terminated, cut to cap bytes) and returns its full length. */
+  int32_t (*text_input)(const char* title, const char* initial, uint32_t max_len, uint32_t quarter_turns);
+  int32_t (*text_result)(char* buf, uint32_t cap);
 } sticky_api_t;
 
 /* What an app hands back to the host. Every callback may be NULL. */
