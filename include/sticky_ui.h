@@ -62,6 +62,9 @@ int sui_long_in(int32_t x, int32_t y, int32_t w, int32_t h);
 /* Input pass: for a swipe starting inside the rect, its direction in frame
  * coordinates (STICKY_SWIPE_*), else 0. */
 int sui_swipe_in(int32_t x, int32_t y, int32_t w, int32_t h);
+/* Input pass: direction of a swipe event in frame coordinates, wherever it
+ * started (STICKY_SWIPE_*), else 0. */
+int sui_swipe_dir(void);
 /* Input pass: for a circle gesture starting inside the rect, +1 clockwise,
  * -1 counter-clockwise, else 0 (the same for every frame rotation). */
 int sui_rotate_in(int32_t x, int32_t y, int32_t w, int32_t h);

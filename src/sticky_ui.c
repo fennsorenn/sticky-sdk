@@ -102,6 +102,11 @@ int sui_long_in(int32_t x, int32_t y, int32_t w, int32_t h) {
 
 int sui_swipe_in(int32_t x, int32_t y, int32_t w, int32_t h) {
   if (!g_ev || g_ev->type != STICKY_EV_SWIPE || !inside(x, y, w, h)) return 0;
+  return sui_swipe_dir();
+}
+
+int sui_swipe_dir(void) {
+  if (!g_ev || g_ev->type != STICKY_EV_SWIPE) return 0;
   /* screen direction vector -> local (inverse of the frame rotation) */
   int32_t dx = 0, dy = 0, du, dv;
   switch (g_ev->code) {
