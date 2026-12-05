@@ -27,6 +27,7 @@
  *   - apps stay loaded; resume/pause when they come to the front or leave it,
  *     save before deep sleep
  *   - small key/value storage per app
+ *   - appended later in v1 (check api->size): on-screen keyboard, files
  * The OS's own gestures are never passed to apps: swipe up from the bottom
  * edge goes Home, a long press on the Action button is the power button.
  */
@@ -87,6 +88,7 @@ enum {
   STICKY_EV_BUTTON = 4,     /* code = STICKY_BTN_*, on press */
   STICKY_EV_TEXT = 6,       /* the keyboard opened by text_input closed: code 1 = text entered
                                (read it with text_result), 0 = cancelled */
+  STICKY_EV_FILES = 7,      /* files changed from outside (the phone); re-read what you show */
   STICKY_EV_ROTATE = 5,     /* x, y = touch-down point, code = STICKY_ROTATE_*; once per full
                                circle drawn with one finger (added in v1, older hosts never send it) */
 };
@@ -114,6 +116,15 @@ typedef struct sticky_event {
 /* ---- Host function table ----------------------------------------------- */
 
 enum { STICKY_LANG_EN = 0, STICKY_LANG_DE = 1 };
+
+/* file_* results below 0 */
+enum {
+  STICKY_FILE_ENOENT = -1, /* no such file or folder */
+  STICKY_FILE_EEXIST = -2, /* already exists, or folder not empty */
+  STICKY_FILE_EACCES = -3, /* hidden or protected item */
+  STICKY_FILE_EIO = -4,    /* storage error, or no storage */
+};
+#define STICKY_FILE_DIR 0x80000000u /* file_list *info: folder flag; the rest is the size */
 
 /* Functions the host provides to apps. */
 typedef struct sticky_api {
@@ -166,6 +177,27 @@ typedef struct sticky_api {
    * (NUL-terminated, cut to cap bytes) and returns its full length. */
   int32_t (*text_input)(const char* title, const char* initial, uint32_t max_len, uint32_t quarter_turns);
   int32_t (*text_result)(char* buf, uint32_t cap);
+
+  /* Appended in v1, check api->size before use: files on the user's storage
+   * (the SD card), shared with the reader and the phone's file explorer.
+   * Paths are absolute and UTF-8 ("/Notes/List.md"). Hidden items (names
+   * starting with '.') and the OS's own stores are refused. Errors are
+   * STICKY_FILE_E* (< 0). When the phone changes files, the app in front gets
+   * STICKY_EV_FILES. */
+  /* The index-th entry of a folder (hidden ones skipped, in storage order):
+   * returns 1 with its name (NUL-terminated, cut to cap) and *info = size,
+   * or STICKY_FILE_DIR for a folder; 0 past the last entry. */
+  int32_t (*file_list)(const char* dir, uint32_t index, char* name, uint32_t cap, uint32_t* info);
+  /* File size in bytes. */
+  int32_t (*file_size)(const char* path);
+  /* Reads up to len bytes from offset; returns the count (0 at the end). */
+  int32_t (*file_read)(const char* path, uint32_t offset, void* buf, uint32_t len);
+  /* Replaces the whole file with data (written to a temp file first, so a
+   * crash leaves the old or the new version). Returns 0. */
+  int32_t (*file_write)(const char* path, const void* data, uint32_t len);
+  int32_t (*file_remove)(const char* path); /* a file or an empty folder */
+  int32_t (*file_mkdir)(const char* path);  /* also creates missing parents; 0 if it exists */
+  int32_t (*file_rename)(const char* from, const char* to);
 } sticky_api_t;
 
 /* What an app hands back to the host. Every callback may be NULL. */
