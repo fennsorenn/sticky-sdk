@@ -128,4 +128,4 @@ described.**
 1. sticky_api v1 header + host implementation (AppHostActivity, D1-D4).
 2. HomeActivity with Reader + installed apps; Action long-press = Home.
 3. Slot table for several apps in the `apps` partition (D5) + install tool.
-4. app-mtg, then app-notes (Google Tasks sync via Apps Script later).
+4. app-mtg, then app-notes (Google Tasks sync dropped 2026-12-06; the phone companion syncs over BLE).
