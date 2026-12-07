@@ -238,6 +238,12 @@ typedef struct sticky_api {
    * for a repeating one) and is kept across sleep and reboots. Returns 0, or
    * -1 for a bad id. */
   int32_t (*set_alarm)(uint32_t id, uint32_t unix_time);
+
+  /* Appended in v1, check api->size before use: 1 while the app's frame is
+   * what a sleeping device shows (a live app's sleep and its redraws while
+   * asleep, until the user wakes it); 0 otherwise. Draw a calm version then,
+   * without controls. The OS draws a lock mark in the bottom 50 px. */
+  uint32_t (*asleep)(void);
 } sticky_api_t;
 
 #define STICKY_ALARMS 8u /* alarms per app */
