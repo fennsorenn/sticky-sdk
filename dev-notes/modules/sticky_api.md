@@ -59,3 +59,15 @@ header comments.
 - `set_alarm(id, t)`: id < `STICKY_ALARMS` (8), 0 cancels; fires once with
   `STICKY_EV_ALARM` (9, code = id), wakes the device and brings the app to the front;
   survives sleep and reboots.
+
+## Sleep frame flag `asleep` (appended in v1)
+
+Status: implemented.
+
+- `uint32_t (*asleep)(void)`, appended after `set_alarm`; detect with `api->size`.
+- Returns 1 while the app's frame is what a sleeping device shows: a live app's sleep
+  frame and its redraws during glance wakes. 0 otherwise.
+- Apps should then draw a calm version without controls (e.g. no tab bar).
+- The OS draws a lock mark in the bottom 50 px, so apps keep that area free.
+- Host implementation: `../os` `src/seed/AppRegistry.cpp` (`apiAsleep`, returns the lock
+  overlay flag).
