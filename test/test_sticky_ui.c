@@ -68,6 +68,21 @@ int main(void) {
   sui_bitmap(10, 20, bm, 4, 1, 3, 1);
   CHECK(last_rect[0] == 13 && last_rect[1] == 20 && last_rect[2] == 6 && last_rect[3] == 3);
 
+  /* dates: 2000-02-29 12:34:56 was a Tuesday; 2026-12-07 00:00 a Monday */
+  sui_date_t d;
+  sui_date(951827696, &d);
+  CHECK(d.year == 2000 && d.month == 2 && d.day == 29 && d.hour == 12 && d.minute == 34 && d.second == 56);
+  CHECK(d.wday == 1);
+  sui_date(1796601600, &d);
+  CHECK(d.year == 2026 && d.month == 12 && d.day == 7 && d.hour == 0 && d.wday == 0);
+  sui_date(0, &d);
+  CHECK(d.year == 1970 && d.month == 1 && d.day == 1 && d.wday == 3);
+  char pad[16] = "";
+  sui_cat_pad(pad, sizeof pad, 7, 2);
+  sui_cat(pad, sizeof pad, ":");
+  sui_cat_pad(pad, sizeof pad, 123, 2);
+  CHECK(pad[0] == '0' && pad[1] == '7' && pad[2] == ':' && pad[3] == '1' && pad[5] == '3' && pad[6] == 0);
+
   if (failures) return printf("%d failed\n", failures), 1;
   printf("sticky_ui: all tests passed\n");
   return 0;

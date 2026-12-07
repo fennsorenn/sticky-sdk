@@ -27,7 +27,9 @@
  *   - apps stay loaded; resume/pause when they come to the front or leave it,
  *     save before deep sleep
  *   - small key/value storage per app
- *   - appended later in v1 (check api->size): on-screen keyboard, files
+ *   - appended later in v1 (check api->size): on-screen keyboard, files,
+ *     live screens (ticks, keep awake, sleep with the app's own frame), buzzer,
+ *     climate sensor, local time offset and OS alarms
  * The OS's own gestures are never passed to apps: swipe up from the bottom
  * edge goes Home, a long press on the Action button is the power button.
  */
@@ -91,6 +93,9 @@ enum {
   STICKY_EV_FILES = 7,      /* files changed from outside (the phone); re-read what you show */
   STICKY_EV_ROTATE = 5,     /* x, y = touch-down point, code = STICKY_ROTATE_*; once per full
                                circle drawn with one finger (added in v1, older hosts never send it) */
+  STICKY_EV_TICK = 8,       /* the tick asked for with set_tick is due */
+  STICKY_EV_ALARM = 9,      /* an alarm set with set_alarm is due: code = its id. The OS brought
+                               the app to the front for it (and woke the device if it slept). */
 };
 
 enum { STICKY_ROTATE_CW = 1, STICKY_ROTATE_CCW = 2 };
@@ -198,7 +203,44 @@ typedef struct sticky_api {
   int32_t (*file_remove)(const char* path); /* a file or an empty folder */
   int32_t (*file_mkdir)(const char* path);  /* also creates missing parents; 0 if it exists */
   int32_t (*file_rename)(const char* from, const char* to);
+
+  /* Appended in v1, check api->size before use: time, live screens, buzzer,
+   * climate sensor and alarms. None of these may be called inside on_draw. */
+  /* Offset of local time from UTC in seconds at unix_time (the OS's timezone
+   * and daylight-saving setting): local = unix_time + utc_offset(unix_time). */
+  int32_t (*utc_offset)(uint32_t unix_time);
+  /* One STICKY_EV_TICK in about ms milliseconds; a new call replaces the
+   * pending one, 0 cancels it. Ticks only reach the app in front, and the
+   * pending tick is dropped when the app leaves the front. */
+  void (*set_tick)(uint32_t ms);
+  /* Live screen, 1 = on (default off, reset when the app leaves the front).
+   * While a live app is in front, sleeping (idle timeout or the power button)
+   * keeps the app's last frame on the panel instead of the OS sleep screen,
+   * and the idle timeout is short (about a minute). For a pending tick the OS
+   * wakes from sleep shortly before it is due, reopens the app (on_resume),
+   * delivers the tick, lets the app redraw and sleeps again. A press on the
+   * Action button wakes into the app. Apps are reloaded at every wake: keep
+   * what must survive in kv storage (on_save runs before each sleep). */
+  void (*set_live)(uint32_t on);
+  /* 1 keeps the device awake while the app is in front (a running stopwatch,
+   * a ringing alarm); 0 allows sleep again. Reset when the app leaves the front. */
+  void (*keep_awake)(uint32_t on);
+  /* Buzzer tone of freq_hz for ms milliseconds, without blocking; a new tone
+   * replaces a playing one, freq_hz 0 stops it. Returns 0, or -1 when there
+   * is no buzzer. */
+  int32_t (*beep)(uint32_t freq_hz, uint32_t ms);
+  /* Room climate: temperature in 1/100 degrees Celsius and relative humidity
+   * in 1/100 percent. Returns 0, or -1 when there is no sensor or it failed. */
+  int32_t (*climate)(int32_t* centi_celsius, int32_t* centi_humidity);
+  /* Alarm id (0..STICKY_ALARMS-1) at unix_time; 0 cancels it. At that time
+   * the OS wakes the device if it sleeps, brings the app to the front and
+   * sends STICKY_EV_ALARM with code = id. An alarm fires once (set it again
+   * for a repeating one) and is kept across sleep and reboots. Returns 0, or
+   * -1 for a bad id. */
+  int32_t (*set_alarm)(uint32_t id, uint32_t unix_time);
 } sticky_api_t;
+
+#define STICKY_ALARMS 8u /* alarms per app */
 
 /* What an app hands back to the host. Every callback may be NULL. */
 typedef struct sticky_app {

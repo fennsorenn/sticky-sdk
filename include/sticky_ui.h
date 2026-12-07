@@ -90,6 +90,16 @@ int32_t sui_number_width(int32_t height, int32_t value);
 int sui_strlen(const char* s);
 void sui_cat(char* dst, int cap, const char* s);
 void sui_cat_int(char* dst, int cap, int32_t v);
+/* Appends v with at least `digits` digits, zero-padded ("07"). */
+void sui_cat_pad(char* dst, int cap, int32_t v, int digits);
+
+/* Calendar fields of a local time in seconds since 1970 (unix time plus
+ * api->utc_offset). wday: 0 = Monday .. 6 = Sunday. */
+typedef struct sui_date {
+  int32_t year, month, day; /* month 1..12, day 1..31 */
+  int32_t hour, minute, second, wday;
+} sui_date_t;
+void sui_date(int64_t local_seconds, sui_date_t* out);
 
 #ifdef __cplusplus
 }

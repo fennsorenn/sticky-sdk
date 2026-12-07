@@ -248,3 +248,39 @@ void sui_cat_int(char* dst, int cap, int32_t v) {
   out[i] = '\0';
   sui_cat(dst, cap, out);
 }
+
+void sui_cat_pad(char* dst, int cap, int32_t v, int digits) {
+  char tmp[16];
+  int n = 0;
+  uint32_t u = v < 0 ? (uint32_t)(-(v + 1)) + 1u : (uint32_t)v;
+  do {
+    tmp[n++] = (char)('0' + u % 10);
+    u /= 10;
+  } while (u && n < 15);
+  while (n < digits && n < 15) tmp[n++] = '0';
+  if (v < 0 && n < 15) tmp[n++] = '-';
+  char out[16];
+  for (int i = 0; i < n; i++) out[i] = tmp[n - 1 - i];
+  out[n] = 0;
+  sui_cat(dst, cap, out);
+}
+
+/* Seconds since 1970 to a civil date (Howard Hinnant's days_from_civil, inverted).
+ * 32-bit arithmetic only: apps link without libgcc's 64-bit division. Valid 1970..2106. */
+void sui_date(int64_t t, sui_date_t* o) {
+  const uint32_t u = t < 0 ? 0u : t > 0xFFFFFFFFll ? 0xFFFFFFFFu : (uint32_t)t;
+  const uint32_t days = u / 86400u, secs = u % 86400u;
+  o->hour = (int32_t)(secs / 3600u);
+  o->minute = (int32_t)(secs / 60u % 60u);
+  o->second = (int32_t)(secs % 60u);
+  o->wday = (int32_t)((days + 3u) % 7u); /* 1970-01-01 was a Thursday */
+  const uint32_t z = days + 719468u;
+  const uint32_t era = z / 146097u;
+  const uint32_t doe = z - era * 146097u;
+  const uint32_t yoe = (doe - doe / 1460u + doe / 36524u - doe / 146096u) / 365u;
+  const uint32_t doy = doe - (365u * yoe + yoe / 4u - yoe / 100u);
+  const uint32_t mp = (5u * doy + 2u) / 153u;
+  o->day = (int32_t)(doy - (153u * mp + 2u) / 5u + 1u);
+  o->month = (int32_t)(mp < 10u ? mp + 3u : mp - 9u);
+  o->year = (int32_t)(yoe + era * 400u + (o->month <= 2));
+}
