@@ -30,6 +30,8 @@
  *   - appended later in v1 (check api->size): on-screen keyboard, files,
  *     live screens (ticks, keep awake, sleep with the app's own frame), buzzer,
  *     climate sensor, local time offset and OS alarms
+ *
+ * v2: the app descriptor (sticky_app_t) has a Home icon.
  * The OS's own gestures are never passed to apps: swipe up from the bottom
  * edge goes Home, a long press on the Action button is the power button.
  */
@@ -42,7 +44,9 @@
 extern "C" {
 #endif
 
-#define STICKY_API_VERSION 1u
+/* 2: sticky_app_t gained `icon`. The host table (sticky_api_t) is unchanged;
+ * a v2 host still loads v1 apps. */
+#define STICKY_API_VERSION 2u
 
 /* ---- Drawing (D1) ------------------------------------------------------ */
 
@@ -269,7 +273,16 @@ typedef struct sticky_app {
   /* v1: persist state now; the device is about to deep sleep. Called for
    * every loaded app, in front or not. */
   void (*on_save)(void);
+
+  /* v2: Home menu icon, STICKY_ICON_BYTES long, or NULL for the default:
+   * STICKY_ICON_SIZE x STICKY_ICON_SIZE pixels, rows top to bottom, 4 bytes per
+   * row, most significant bit = leftmost pixel, 1 = ink. Make one from an SVG
+   * with sdk/tools/svg2icon.py. Read once when the app is loaded. */
+  const uint8_t* icon;
 } sticky_app_t;
+
+#define STICKY_ICON_SIZE 32u
+#define STICKY_ICON_BYTES (STICKY_ICON_SIZE * STICKY_ICON_SIZE / 8u)
 
 typedef const sticky_app_t* (*sticky_app_entry_fn)(const sticky_api_t* api);
 
