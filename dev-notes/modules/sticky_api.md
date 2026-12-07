@@ -72,6 +72,21 @@ Status: implemented.
 - Host implementation: `../os` `src/seed/AppRegistry.cpp` (`apiAsleep`, returns the lock
   overlay flag).
 
+## Motion and random (appended in v1)
+
+Status: implemented (branch `feature/motion-api`); builds and loads on the device, shake
+untested on hardware.
+
+- Appended after `asleep`; detect with `api->size`.
+- `uint32_t (*random)(void)`: hardware RNG.
+- `int32_t (*set_motion)(uint32_t on)`: while the app is in front, the OS keeps the IMU
+  on and sends `STICKY_EV_SHAKE` (10). Leaving the front turns it off, so apps call it
+  again in `on_resume`. Returns -1 without a sensor.
+- `int32_t (*accel)(int32_t* x_mg, int32_t* y_mg, int32_t* z_mg)`: milli-g on screen axes
+  (x right, y down, z out of the screen). Only works while motion is on.
+- Host implementation: `../os` `src/seed/AppRegistry.cpp` (`apiRandom`, `apiSetMotion`,
+  `apiAccel`); shake detection in `../os` [motion.md](../../../os/dev-notes/modules/motion.md).
+
 ## App icon (API v2)
 
 Status: implemented (branch `feature/app-icons`).
