@@ -71,3 +71,18 @@ Status: implemented.
 - The OS draws a lock mark in the bottom 50 px, so apps keep that area free.
 - Host implementation: `../os` `src/seed/AppRegistry.cpp` (`apiAsleep`, returns the lock
   overlay flag).
+
+## App icon (API v2)
+
+Status: implemented (branch `feature/app-icons`).
+
+- `sticky_app_t` gained `const uint8_t* icon`; `STICKY_API_VERSION` is now 2. This is the
+  only v2 change: the host table `sticky_api_t` is unchanged and the `api->size` checks
+  still apply.
+- Compatibility: a v2 host loads v1 apps (no icon); a v1 host rejects v2 apps.
+- Format: `STICKY_ICON_SIZE` (32) square, `STICKY_ICON_BYTES` (128). Rows top to bottom,
+  4 bytes per row, MSB = leftmost pixel, 1 = ink. `NULL` means the default icon.
+- Apps keep the bitmap in `src/icon.h` (generated, see `tools/svg2icon.py` in
+  [build.md](build.md)) and set `.icon = kIcon`.
+- Host side: `../os` `src/seed/AppRegistry` converts it once at load into the renderer's
+  layout; the Lyra theme draws it on Home, other themes show a placeholder.

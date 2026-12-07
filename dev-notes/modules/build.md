@@ -12,3 +12,16 @@
 - `app.ld` aligns `.rodata` to work around the elf_loader 2.1.0 `.text` rounding bug
   (see `../os/dev-notes/ARCHITECTURE.md`).
 - SDK host tests: `make test` in the sdk root (`test/test_sticky_ui.c`).
+
+## Icon tool (`tools/svg2icon.py`)
+
+Generates an app's Home icon header ([sticky_api.md](sticky_api.md), App icon):
+
+    svg2icon.py icon.svg NAME [--license FILE] [--threshold N] [--preview] > src/icon.h
+
+- Needs ImageMagick. Renders at 4x and averages down to 32x32.
+- `--threshold` 0-255, default 110 (lower = thinner); the default gives ~2 px strokes,
+  matching the OS's built-in Home icons.
+- `--license FILE` copies the icon set's license into the header comment (Lucide: ISC;
+  Feather: MIT, for icons such as clock).
+- Current app icons come from Lucide SVGs in `../os/freeink-sdk/libs/assets/Icons/lucide`.
