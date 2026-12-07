@@ -129,3 +129,14 @@ described.**
 2. HomeActivity with Reader + installed apps; Action long-press = Home.
 3. Slot table for several apps in the `apps` partition (D5) + install tool.
 4. app-mtg, then app-notes (Google Tasks sync dropped 2026-12-06; the phone companion syncs over BLE).
+
+## Addendum 2026-12-07: live screens and alarms (clock API)
+
+For the planned `../app-clock` (slot 3) and `../app-thermo` (slot 4). Status: header
+committed on `feature/clock-api`; host WIP in `../os` `feature/clock-host`.
+
+| # | Decision |
+|---|---|
+| D9 | Append to v1 (`utc_offset`, `set_tick`, `set_live`, `keep_awake`, `beep`, `climate`, `set_alarm`, `STICKY_EV_TICK` = 8, `STICKY_EV_ALARM` = 9, `STICKY_ALARMS` = 8); no v2 |
+| D10 | "Hybrid" live mode: awake while a stopwatch/timer runs or the screen was recently touched, otherwise deep sleep between ticks with a timer wake back into the app (app keeps its frame on the panel) |
+| D11 | Alarms are OS-level and wake the device from sleep |

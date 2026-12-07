@@ -6,7 +6,9 @@
 ## Contents
 
 - Immediate-mode helpers: `sui_button`, `sui_text`, seven-segment `sui_number` (for
-  digits larger than the host fonts), string helpers.
+  digits larger than the host fonts), string helpers (incl. zero-padded `sui_cat_pad`).
+- `sui_date(local_seconds, &d)`: calendar fields (year, month, day, hour, minute,
+  second, wday 0 = Monday) from unix time plus `api->utc_offset`.
 - Frames (see below).
 
 ## Frames

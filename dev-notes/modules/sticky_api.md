@@ -36,3 +36,26 @@ Status: implemented, untested on device (branch `feature/files-api`). Design:
 - Event `STICKY_EV_FILES` (7): the phone changed files; re-read what is shown.
 - Host implementation: `../os` `src/seed/AppRegistry.cpp` (`apiFile*`), rules shared with the
   BLE file explorer in `../os` `src/seed/SeedFiles.cpp`.
+
+## Live screens, buzzer, climate, time, alarms (appended in v1)
+
+Status: header implemented (branch `feature/clock-api`), host WIP (`../os`
+`feature/clock-host`). Decisions D9-D11 in
+[../plans/app-platform-v1.md](../plans/app-platform-v1.md). Full semantics are in the
+header comments.
+
+- Appended after `file_rename`; detect with `api->size`. None may be called in `on_draw`.
+- `utc_offset(t)`: local = UTC + offset (OS timezone/DST). Calendar fields via
+  `sui_date` in [sticky_ui.md](sticky_ui.md).
+- `set_tick(ms)`: one `STICKY_EV_TICK` (8); replaces the pending one, 0 cancels; only the
+  front app, dropped when it leaves the front.
+- `set_live(1)`: sleeping keeps the app's frame instead of the sleep screen, short idle
+  timeout; the OS wakes for a pending tick or the Action button and reopens the app.
+  Apps are reloaded at every wake, so keep state in kv (`on_save` runs before sleep).
+- `keep_awake(1)`: no sleep while the app is in front (running stopwatch, ringing alarm).
+  `set_live` and `keep_awake` reset when the app leaves the front.
+- `beep(freq, ms)`: non-blocking, -1 without buzzer. `climate(&c, &h)`: 1/100 degC and
+  1/100 %RH, -1 without sensor.
+- `set_alarm(id, t)`: id < `STICKY_ALARMS` (8), 0 cancels; fires once with
+  `STICKY_EV_ALARM` (9, code = id), wakes the device and brings the app to the front;
+  survives sleep and reboots.
