@@ -29,7 +29,8 @@
  *   - small key/value storage per app
  *   - appended later in v1 (check api->size): on-screen keyboard, files,
  *     live screens (ticks, keep awake, sleep with the app's own frame), buzzer,
- *     climate sensor, local time offset and OS alarms
+ *     climate sensor, local time offset and OS alarms, hardware random
+ *     numbers, motion sensor (shake events, acceleration)
  *
  * v2: the app descriptor (sticky_app_t) has a Home icon.
  * The OS's own gestures are never passed to apps: swipe up from the bottom
@@ -100,6 +101,7 @@ enum {
   STICKY_EV_TICK = 8,       /* the tick asked for with set_tick is due */
   STICKY_EV_ALARM = 9,      /* an alarm set with set_alarm is due: code = its id. The OS brought
                                the app to the front for it (and woke the device if it slept). */
+  STICKY_EV_SHAKE = 10,     /* the device was shaken (set_motion(1) asks for these) */
 };
 
 enum { STICKY_ROTATE_CW = 1, STICKY_ROTATE_CCW = 2 };
@@ -248,6 +250,18 @@ typedef struct sticky_api {
    * asleep, until the user wakes it); 0 otherwise. Draw a calm version then,
    * without controls. The OS draws a lock mark in the bottom 50 px. */
   uint32_t (*asleep)(void);
+
+  /* Appended in v1, check api->size before use: motion sensor and randomness. */
+  /* A random number from the hardware random generator. */
+  uint32_t (*random)(void);
+  /* 1: while the app is in front, keep the motion sensor on and send
+   * STICKY_EV_SHAKE when the device is shaken; 0: off. Leaving the front turns
+   * it off: call it again in on_resume. Returns 0, or -1 without a sensor. */
+  int32_t (*set_motion)(uint32_t on);
+  /* Acceleration in milli-g along the screen's axes as the app sees it: x to
+   * the right, y down, z out of the screen (lying flat face up: z ~ +1000).
+   * Only while set_motion(1) is on. Returns 0, or -1. */
+  int32_t (*accel)(int32_t* x_mg, int32_t* y_mg, int32_t* z_mg);
 } sticky_api_t;
 
 #define STICKY_ALARMS 8u /* alarms per app */
