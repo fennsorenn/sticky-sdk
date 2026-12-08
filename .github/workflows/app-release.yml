@@ -4,8 +4,8 @@
 #   permissions: { contents: write }
 #   jobs:
 #     release:
-#       uses: fennsorenn/sticky-sdk/.github/workflows/app-release.yml@v1.0.0
-#       with: { app: dice, name_de: Würfel, name_en: Dice, sdk_ref: v1.0.0 }
+#       uses: fennsorenn/sticky-sdk/.github/workflows/app-release.yml@v1.0.1
+#       with: { app: dice, name_de: Würfel, name_en: Dice, sdk_ref: v1.0.1 }
 #
 # It builds the German and English ELF, checks they need no symbols the OS
 # lacks, writes manifest.json and attaches all three to the tag's release.
@@ -30,7 +30,8 @@ on:
         required: true
 
 env:
-  TOOLCHAIN_PKG: espressif/toolchain-xtensa-esp-elf@14.2.0+20260121
+  # The GCC PlatformIO (pioarduino) uses for the OS: Espressif's crosstool-NG build.
+  TOOLCHAIN_URL: https://github.com/espressif/crosstool-NG/releases/download/esp-14.2.0_20260121/xtensa-esp-elf-14.2.0_20260121-x86_64-linux-gnu.tar.xz
 
 jobs:
   build:
@@ -49,14 +50,15 @@ jobs:
           python-version: "3.12"
       - name: Toolchain
         run: |
-          pip install --quiet platformio
-          pio pkg install --global --tool "$TOOLCHAIN_PKG"
+          curl -sSfL "$TOOLCHAIN_URL" | tar -xJ
+          echo "TOOLCHAIN=$PWD/xtensa-esp-elf/bin" >> "$GITHUB_ENV"
+          xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc --version | head -1
       - name: Build
         working-directory: app
         run: |
           for lang in de en; do
-            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk
-            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk check-symbols
+            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk TOOLCHAIN="$TOOLCHAIN"
+            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk TOOLCHAIN="$TOOLCHAIN" check-symbols
           done
           mkdir -p ../dist
           for lang in de en; do cp build-$lang/${{ inputs.app }}.app.elf ../dist/${{ inputs.app }}-$lang.elf; done
