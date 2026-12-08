@@ -1,0 +1,77 @@
+# Reusable release build for Sticky apps. An app repo calls it on a version tag:
+#
+#   on: { push: { tags: ["v*"] } }
+#   permissions: { contents: write }
+#   jobs:
+#     release:
+#       uses: fennsorenn/sticky-sdk/.github/workflows/app-release.yml@v1.0.0
+#       with: { app: dice, name_de: Würfel, name_en: Dice, sdk_ref: v1.0.0 }
+#
+# It builds the German and English ELF, checks they need no symbols the OS
+# lacks, writes manifest.json and attaches all three to the tag's release.
+name: app-release
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: APP name from the app's Makefile (also the release id)
+        type: string
+        required: true
+      name_de:
+        type: string
+        required: true
+      name_en:
+        type: string
+        required: true
+      sdk_ref:
+        description: sticky-sdk tag or branch to build against
+        type: string
+        required: true
+
+env:
+  TOOLCHAIN_PKG: espressif/toolchain-xtensa-esp-elf@14.2.0+20260121
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+      - uses: actions/checkout@v4
+        with:
+          repository: fennsorenn/sticky-sdk
+          ref: ${{ inputs.sdk_ref }}
+          path: sdk
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Toolchain
+        run: |
+          pip install --quiet platformio
+          pio pkg install --global --tool "$TOOLCHAIN_PKG"
+      - name: Build
+        working-directory: app
+        run: |
+          for lang in de en; do
+            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk
+            make APP_LANG=$lang BUILD=build-$lang SDK_DIR=../sdk check-symbols
+          done
+          mkdir -p ../dist
+          for lang in de en; do cp build-$lang/${{ inputs.app }}.app.elf ../dist/${{ inputs.app }}-$lang.elf; done
+      - name: Manifest
+        run: |
+          api=$(sed -n 's/^#define STICKY_API_VERSION \([0-9]*\)u.*/\1/p' sdk/include/sticky_api.h)
+          python3 sdk/tools/release_manifest.py --id "${{ inputs.app }}" \
+            --version "${GITHUB_REF_NAME#v}" --tag "$GITHUB_REF_NAME" --api "$api" \
+            --name "de=${{ inputs.name_de }}" --name "en=${{ inputs.name_en }}" \
+            --file "de=dist/${{ inputs.app }}-de.elf" --file "en=dist/${{ inputs.app }}-en.elf" \
+            > dist/manifest.json
+          cat dist/manifest.json
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --generate-notes
